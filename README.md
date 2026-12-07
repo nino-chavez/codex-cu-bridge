@@ -28,11 +28,22 @@ The ten Codex tools pass through unchanged: `list_apps`, `get_app_state`, `click
 - Approval lasts until the Claude session ends. The bridge never answers "always". Grant permanent access in the Codex app if you want it.
 - The bridge asks with its own dialog because Claude Code advertises MCP elicitation but declines it without showing anything, in both the desktop app and `claude -p` (measured 2026-10-05). A native dialog also cannot be answered by text on an app's screen, so the model has no way to approve an app for itself.
 
+## Prerequisites
+
+Each Mac needs these before the bridge can work. None of them comes with this repo.
+
+- **macOS.** Computer Use drives native Mac apps only.
+- **The ChatGPT desktop app with Codex, or the Codex app, in `/Applications`.** The bridge uses the signed Codex CLI inside it. If yours is elsewhere, set `CODEX_CU_CLI`.
+- **Computer Use enabled once in Codex.** Turning it on installs the client in `~/.codex/computer-use`. Grant the macOS permissions Codex asks for at that point.
+- **Python 3.11 or newer.** The bridge needs `tomllib` and nothing else outside the standard library.
+
+A missing app or Computer Use client fails loudly: the first tool call returns an error that names the path it looked for.
+
 ## Install
 
-    claude mcp add -s user codex-cu -- python3 ~/Workspace/dev/tools/codex-cu-bridge/codex_cu_bridge.py
+    claude mcp add -s user codex-cu -- "$(command -v python3)" ~/Workspace/dev/tools/codex-cu-bridge/codex_cu_bridge.py
 
-Requires macOS, the ChatGPT desktop app with Codex, and Computer Use enabled once in Codex. Python 3.11+ (stdlib only). New Claude sessions pick the tools up; there is no command to run.
+Register an absolute interpreter, which `$(command -v python3)` gives you. A Claude app opened from the Dock resolves a bare `python3` through launchd's `PATH`, which can find macOS's older Python. New Claude sessions pick the tools up; there is no command to run.
 
 ## Configuration
 
