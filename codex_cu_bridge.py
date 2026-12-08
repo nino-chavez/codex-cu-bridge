@@ -177,11 +177,11 @@ class Bridge:
             if self.proc and self.proc.poll() is None and self.thread_id:
                 return
             cli = locate_cli()
-            stderr = open(LOG_PATH, "a")
             self.proc = subprocess.Popen(
-                [cli, "app-server"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=stderr
+                [cli, "app-server"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE
             )
             self.codex = Rpc(self.proc.stdin, "codex")
+            threading.Thread(target=self._codex_stderr, args=(self.proc,), daemon=True).start()
             threading.Thread(target=self._codex_reader, args=(self.proc, self.codex), daemon=True).start()
             resp = self.codex.request("initialize", {"clientInfo": {"name": "codex-cu-bridge", "version": "0.1.0"}}, 60)
             if "error" in resp:
@@ -229,7 +229,28 @@ class Bridge:
             elif method == "thread/status/changed" and "waitingOnApproval" in json.dumps(msg.get("params")):
                 # app-server holds a pending server request until the client sends something; nudge it.
                 threading.Thread(target=self._nudge, args=(rpc,), daemon=True).start()
+        try:
+            code = proc.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            code = None
+        if code is None:
+            log("codex pid", proc.pid, "closed stdout but is still running")
+        elif code < 0:
+            try:
+                sig = signal.Signals(-code).name
+            except ValueError:
+                sig = f"signal {-code}"
+            log("codex exited pid", proc.pid, "killed by", sig)
+        else:
+            log("codex exited pid", proc.pid, "code", code)
         rpc.fail_all("codex app-server exited")
+
+    def _codex_stderr(self, proc):
+        """Copy codex's stderr into the log, one timestamped line at a time."""
+        for line in proc.stderr:
+            text = line.decode(errors="replace").rstrip()
+            if text:
+                log(f"codex stderr [{proc.pid}]:", text)
 
     def _nudge(self, rpc):
         try:
@@ -319,10 +340,13 @@ class Bridge:
             )
             self.last_used = time.time()
         if "error" in resp:
+            log("tool", name, "rpc error:", resp["error"])
             return {"content": [{"type": "text", "text": f"codex-cu: {resp['error'].get('message')}"}], "isError": True}
         result = resp["result"]
         out = {"content": result.get("content", [])}
         if result.get("isError"):
+            text = " ".join(c.get("text", "") for c in out["content"] if c.get("type") == "text")
+            log("tool", name, "returned error:", text[:500])
             out["isError"] = True
             if self.last_denied:
                 app, why = self.last_denied
