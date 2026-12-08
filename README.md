@@ -33,7 +33,7 @@ The ten Codex tools pass through unchanged: `list_apps`, `get_app_state`, `click
 Each Mac needs these before the bridge can work. None of them comes with this repo.
 
 - **macOS.** Computer Use drives native Mac apps only.
-- **The ChatGPT desktop app with Codex, or the Codex app, in `/Applications`.** The bridge uses the signed Codex CLI inside it. If yours is elsewhere, set `CODEX_CU_CLI`.
+- **The ChatGPT desktop app with Codex, or the Codex app, in `/Applications`.** The bridge uses the signed Codex CLI inside it. If yours is elsewhere, set `CODEX_CU_CLI`. The app must be installed but does not need to be running: with ChatGPT.app quit, `list_apps` through the bridge still succeeded, and launchd started `SkyComputerUseService` on demand (tested 2026-12-07).
 - **Computer Use enabled once in Codex.** Turning it on installs the client in `~/.codex/computer-use`. Grant the macOS permissions Codex asks for at that point.
 - **Python 3.11 or newer.** The bridge needs `tomllib` and nothing else outside the standard library.
 
